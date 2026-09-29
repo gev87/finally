@@ -1,60 +1,70 @@
 # FinAlly — AI Trading Workstation
 
-A visually stunning AI-powered trading workstation that streams live market data, simulates portfolio trading, and integrates an LLM chat assistant that can analyze positions and execute trades via natural language.
+A Bloomberg-style trading terminal with an AI copilot. It streams live prices, runs a simulated $10k portfolio, and includes a chat assistant that can analyse your positions and place trades from plain-English requests.
 
-Built entirely by coding agents as a capstone project for an agentic AI coding course.
+Built entirely by coding agents as the capstone project for an agentic AI coding course.
+
+> **Status:** the market data layer (simulator, Massive client, price cache, SSE) is complete. The database, portfolio API, frontend, chat and Docker packaging are in progress. See [`planning/PLAN.md`](planning/PLAN.md).
 
 ## Features
 
-- **Live price streaming** via SSE with green/red flash animations
-- **Simulated portfolio** — $10k virtual cash, market orders, instant fills
-- **Portfolio visualizations** — heatmap (treemap), P&L chart, positions table
-- **AI chat assistant** — analyzes holdings, suggests and auto-executes trades
-- **Watchlist management** — track tickers manually or via AI
-- **Dark terminal aesthetic** — Bloomberg-inspired, data-dense layout
+- **Live prices** over SSE, with green/red flash on each tick and sparklines per ticker
+- **Simulated trading**: market orders, instant fills, fractional shares, no fees
+- **Portfolio views**: P&L heatmap (treemap), portfolio value chart, positions table
+- **AI chat** that analyses holdings and auto-executes trades and watchlist changes
+- **Watchlist** you can edit by hand or through the chat
 
-## Architecture
+## Stack
 
-Single Docker container serving everything on port 8000:
+| Layer | Tech |
+|---|---|
+| Frontend | Next.js + TypeScript (static export), Tailwind, Recharts |
+| Backend | FastAPI on Python 3.12, managed with `uv` |
+| Database | SQLite at `db/finally.db`, created and seeded automatically |
+| AI | LiteLLM → OpenRouter (`gpt-oss-120b` on Cerebras), structured outputs |
+| Market data | Built-in GBM simulator (default) or the Massive/Polygon REST API |
 
-- **Frontend**: Next.js (static export) with TypeScript and Tailwind CSS
-- **Backend**: FastAPI (Python/uv) with SSE streaming
-- **Database**: SQLite with lazy initialization
-- **AI**: LiteLLM → OpenRouter (Cerebras inference) with structured outputs
-- **Market data**: Built-in GBM simulator (default) or Massive API (optional)
+Everything runs in one container on port 8000.
 
 ## Quick Start
 
 ```bash
-# Clone and configure
-cp .env.example .env
-# Add your OPENROUTER_API_KEY to .env
-
-# Run with Docker
+cp .env.example .env            # then set OPENROUTER_API_KEY
 docker build -t finally .
-docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
-
-# Open http://localhost:8000
+docker run -v "$(pwd)/db:/app/db" -p 8000:8000 --env-file .env finally
 ```
+
+Then open http://localhost:8000. To start over with a fresh portfolio, delete `db/finally.db` or call `POST /api/reset`.
 
 ## Environment Variables
 
-| Variable | Required | Description |
+| Variable | Required | Purpose |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Yes | OpenRouter API key for AI chat |
-| `MASSIVE_API_KEY` | No | Massive (Polygon.io) key for real market data; omit to use simulator |
-| `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing) |
+| `OPENROUTER_API_KEY` | For chat | Chat returns a clear error without it; everything else still works |
+| `MASSIVE_API_KEY` | No | Real market data. Leave empty to use the simulator |
+| `LLM_MOCK` | No | `true` gives deterministic mock chat replies (for tests) |
 
-## Project Structure
+## Development
+
+```bash
+# terminal 1: API on :8000
+cd backend && uv run uvicorn app.main:app --reload --port 8000
+
+# terminal 2: frontend on :3000, proxies /api to :8000
+cd frontend && npm run dev
+```
+
+Tests: `cd backend && uv run pytest`. Playwright E2E tests in `test/` run against the app container.
+
+## Layout
 
 ```
-finally/
-├── frontend/    # Next.js static export
-├── backend/     # FastAPI uv project
-├── planning/    # Project documentation and agent contracts
-├── test/        # Playwright E2E tests
-├── db/          # SQLite volume mount (runtime)
-└── scripts/     # Start/stop helpers
+backend/    FastAPI app, market data, DB schema and seed
+frontend/   Next.js app
+planning/   Spec (PLAN.md) and agent docs; §8 of PLAN.md is the API contract
+test/       Playwright E2E tests
+scripts/    Start/stop scripts for macOS/Linux and Windows
+db/         Runtime SQLite file (bind-mounted)
 ```
 
 ## License

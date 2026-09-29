@@ -1,0 +1,1 @@
+Review the documentation file in the planning folder called $ARGUMENTS and add questions, clarifications to a new section at the end, along with any apportunities to simplify
